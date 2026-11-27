@@ -14,7 +14,32 @@
             }
         })();
         let lastModified = null;
+        let lastEtag = null;
+        let lastObjectUrl = null;
+        let hasInitialLoad = false;
         const refreshIntervalMs = 3 * 1000;
+
+        function playRefreshEffect(mode, region) {
+            const overlay = document.getElementById('einkRefreshOverlay');
+            if (!overlay) return;
+
+            overlay.classList.remove('eink-partial-flash', 'eink-full-flash');
+            void overlay.offsetWidth;
+
+            if (mode === 'partial' && region) {
+                overlay.style.left = region.xPct + '%';
+                overlay.style.top = region.yPct + '%';
+                overlay.style.width = region.wPct + '%';
+                overlay.style.height = region.hPct + '%';
+                overlay.classList.add('eink-partial-flash');
+            } else {
+                overlay.style.left = '0%';
+                overlay.style.top = '0%';
+                overlay.style.width = '100%';
+                overlay.style.height = '100%';
+                overlay.classList.add('eink-full-flash');
+            }
+        }
 
         async function refreshImage() {
             const img = document.querySelector('.image-container img');
@@ -22,12 +47,14 @@
 
             try {
                 const headers = {};
-                if (lastModified) {
+                if (lastEtag) {
+                    headers['If-None-Match'] = lastEtag;
+                } else if (lastModified) {
                     headers['If-Modified-Since'] = lastModified;
                 }
 
                 const response = await fetch('{{ url_for("main.get_current_image") }}', { headers });
-                
+
                 if (response.status === 304) {
                     return;
                 }
@@ -37,11 +64,32 @@
                     return;
                 }
 
+                const refreshMode = response.headers.get('X-Inky-Refresh-Mode') || 'full';
+                const regionHeader = response.headers.get('X-Inky-Refresh-Region');
+                let refreshRegion = null;
+                if (regionHeader) {
+                    try {
+                        refreshRegion = JSON.parse(regionHeader);
+                    } catch {
+                        refreshRegion = null;
+                    }
+                }
+
                 const blob = await response.blob();
                 const objectUrl = URL.createObjectURL(blob);
-                
+
+                if (hasInitialLoad) {
+                    playRefreshEffect(refreshMode, refreshRegion);
+                }
+
                 img.src = objectUrl;
+                if (lastObjectUrl) {
+                    URL.revokeObjectURL(lastObjectUrl);
+                }
+                lastObjectUrl = objectUrl;
                 lastModified = response.headers.get('Last-Modified');
+                lastEtag = response.headers.get('ETag');
+                hasInitialLoad = true;
             } catch (error) {
                 console.error('Error refreshing image:', error);
             }
@@ -75,7 +123,10 @@
 
         <!-- Display the current image -->
         <div class="image-container">
-            <img src="{{ url_for('static', filename='images/current_image.png') }}" alt="Current Image">
+            <div class="image-stage">
+                <img src="{{ url_for('static', filename='images/current_image.png') }}" alt="Current Image">
+                <div class="eink-refresh-overlay" id="einkRefreshOverlay" aria-hidden="true"></div>
+            </div>
         </div>
 
         <!-- Separator -->

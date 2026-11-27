@@ -17,19 +17,12 @@
     <script src="{{ url_for('static', filename='scripts/dark_mode.js') }}"></script>
     <script src="{{ url_for('static', filename='scripts/response_modal.js') }}"></script>
     <script src="{{ url_for('static', filename='scripts/refresh_settings_manager.js') }}"></script>
-    <!-- Select2 CSS -->
-    <link href="{{ url_for('static', filename='styles/select2.min.css') }}" rel="stylesheet" />
-    <!-- jQuery -->
-    <script src="{{ url_for('static', filename='scripts/jquery.min.js') }}"></script>
-    <!-- Select2 JS -->
-    <script src="{{ url_for('static', filename='scripts/select2.min.js') }}"></script>
-
     <script>
-        const pluginSettings = {{ plugin_settings | tojson if plugin_settings else {} }};
-        const pluginInstanceName ='{{ plugin_instance }}';
+        const pluginSettings = {{ (plugin_settings or {}) | tojson }};
+        const pluginInstanceName ='{{ plugin_instance or "" }}';
         const loadPluginSettings = pluginInstanceName != '';
         const styleSettings = {{ style_settings | default(false) | tojson }};
-        const refreshSettings = {{ refresh_settings | tojson if refresh_settings else {} }};
+        const refreshSettings = {{ (refresh_settings or {}) | tojson }};
 
         let uploadedFiles = {};
 
@@ -338,7 +331,7 @@
                                     </div>
                                     {% endfor %}
                                 </div>
-                                <input type="hidden" id="selected-frame" name="selectedFrame" value="{{ frame_styles[0].Name }}" />
+                                <input type="hidden" id="selected-frame" name="selectedFrame" value="{{ frame_styles[0].name }}" />
                             </div>
 
                             <div class="form-group">

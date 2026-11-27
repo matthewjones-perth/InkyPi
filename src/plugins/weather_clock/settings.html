@@ -1,0 +1,460 @@
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<div class="form-group">
+    <label class="form-label">Location: </label>
+    <div class="form-group">
+        <span>Latitude </span>
+        <input type="text" id="latitude" name="latitude" class="form-input" />
+    </div>
+    <div class="form-group">
+        <span>Longitude </span>
+        <input type="text" id="longitude" name="longitude" class="form-input" />
+    </div>
+    <button type="button" id="openMap" class="action-button compact">Select Location</button>
+</div>
+
+<div class="form-group">
+    <label for="weatherProvider" class="form-label">Weather Provider:</label>
+    <select id="weatherProvider" name="weatherProvider" class="form-input" onchange="updateTitleOptions(this.value)">
+        <option value="OpenMeteo">Open-Meteo</option>
+        <option value="OpenWeatherMap">OpenWeatherMap</option>
+    </select>
+
+    <label for="units" class="form-label">Units:</label>
+    <select id="units" name="units" class="form-input">
+        <option value="imperial">Imperial (°F)</option>
+        <option value="metric">Metric (°C)</option>
+        <option value="standard">Standard (K)</option>
+    </select>
+</div>
+
+<div class="form-group" id="titleOptionWrapper">
+    <label class="form-label">Title:</label>
+
+    <div class="form-group">
+        <input type="radio" id="title-location" name="titleSelection" value="location">
+        <label for="title-location">Location</label>
+
+        <input type="radio" id="title-custom" name="titleSelection" value="custom">
+        <label for="title-custom">Custom</label>
+        <input type="text" id="customTitle" name="customTitle" class="form-input" placeholder="Type something..." />
+    </div>
+</div>
+
+<!-- Right Panel Choice: Current Time vs Weather Metrics -->
+<div class="form-group">
+    <label class="form-label">Side Panel Display:</label>
+    <div class="form-group">
+        <input type="radio" id="panel-time" name="rightPanelMode" value="time" checked onchange="updatePanelMode('time')">
+        <label for="panel-time">Current Time (Clock)</label>
+
+        <input type="radio" id="panel-metrics" name="rightPanelMode" value="metrics" onchange="updatePanelMode('metrics')">
+        <label for="panel-metrics">Weather Metrics</label>
+    </div>
+</div>
+
+<!-- Clock Configuration (shown when Current Time is selected) -->
+<div id="clockOptionsSection">
+    <div class="form-group">
+        <label for="clock-face" class="form-label">Clock Face:</label>
+        <div id="clock-face-selection" class="image-grid">
+            {% for face in clock_faces %}
+            <div
+                class="image-option"
+                data-face-name="{{ face.name }}"
+                data-primary-color="{{ face.primary_color }}"
+                data-secondary-color="{{ face.secondary_color }}"
+                onclick="selectClockFace(this)"
+            >
+                <img
+                    src="{{ url_for('plugin.image', plugin_id='clock', filename=face.icon) }}"
+                    alt="{{ face.name }}"
+                />
+            </div>
+            {% endfor %}
+        </div>
+        <input type="hidden" id="selected-clock-face" name="selectedClockFace" value="{{ clock_faces[1].name }}" />
+    </div>
+
+    <div class="form-group">
+        <div class="form-group nowrap">
+            <input type="checkbox" id="matchWeatherTheme" name="matchWeatherTheme" value="true" checked onchange="this.value = this.checked ? 'true' : 'false'; toggleClockColors();">
+            <label for="matchWeatherTheme" class="form-label">Match Weather Theme Colors</label>
+        </div>
+        <div id="customClockColors" class="form-group" style="display: none;">
+            <div class="form-group nowrap">
+                <label for="clockPrimaryColor" class="form-label">Clock Primary:</label>
+                <input type="color" id="clockPrimaryColor" name="clockPrimaryColor" class="color-picker" value="#111111"/>
+            </div>
+            <div class="form-group nowrap">
+                <label for="clockSecondaryColor" class="form-label">Clock Background:</label>
+                <input type="color" id="clockSecondaryColor" name="clockSecondaryColor" class="color-picker" value="#ffffff"/>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dual Refresh Cycle Configuration -->
+<div class="form-group">
+    <label class="form-label">Refresh Cycles:</label>
+
+    <div class="form-group nowrap" id="timeRefreshGroup">
+        <label for="timeRefreshInterval" class="form-label">Time Update (Partial):</label>
+        <select id="timeRefreshInterval" name="timeRefreshInterval" class="form-input">
+            <option value="1">Every 1 minute (short partial refresh)</option>
+            <option value="2">Every 2 minutes (short partial refresh)</option>
+            <option value="5">Every 5 minutes (short partial refresh)</option>
+            <option value="0">Disabled (sync with weather only)</option>
+        </select>
+    </div>
+
+    <div class="form-group nowrap">
+        <label for="weatherRefreshInterval" class="form-label">Weather Update (Full Refresh):</label>
+        <span>Every</span>
+        <input type="number" id="weatherRefreshInterval" name="weatherRefreshInterval" class="form-input" min="5" max="1440" value="30" style="width: 75px;" />
+        <select id="weatherRefreshUnit" name="weatherRefreshUnit" class="form-input">
+            <option value="minute" selected>Minutes</option>
+            <option value="hour">Hours</option>
+        </select>
+    </div>
+</div>
+
+<div class="form-group">
+    <label class="form-label">Display: </label>
+
+    <div class="form-group">
+      <input type="checkbox" id="displayRefreshTime" name="displayRefreshTime" onclick="this.value=this.checked ? 'true' : 'false';">
+      <span>Refresh Time</span>
+    </div>
+
+    <div class="form-group">
+        <input type="checkbox" id="displayGraph" name="displayGraph" onclick="this.value=this.checked ? 'true' : 'false';">
+        <span>Weather Graph</span>
+    </div>
+
+    <div class="form-group">
+        <input type="checkbox" id="displayRain" name="displayRain" onclick="this.value=this.checked ? 'true' : 'false';">
+        <span>Rain Amount</span>
+    </div>
+
+    <div class="form-group">
+        <input type="checkbox" id="moonPhase" name="moonPhase" onclick="this.value=this.checked ? 'true' : 'false';">
+        <span>Moon Phase</span>
+    </div>
+
+    <div class="form-group">
+        <input type="checkbox" id="displayGraphIcons" name="displayGraphIcons" onclick="this.value=this.checked ? 'true' : 'false';">
+        <span>Graph icons every</span>
+        <select id="graphIconStep" name="graphIconStep" class="form-input">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="12">12</option>
+        </select>
+        <span>hours</span>
+    </div>
+
+    <div class="form-group">
+        <input type="checkbox" id="displayForecast" name="displayForecast" onclick="this.value=this.checked ? 'true' : 'false';">
+        <span>Forecast</span>
+        <select id="forecastDays" name="forecastDays" class="form-input">
+            <option value="3">3</option>
+            <option value="5">5</option>
+            <option value="7">7</option>
+        </select>
+        <span>days</span>
+    </div>
+
+    <div class="form-group">
+        <label for="weatherTimeZone" class="form-label">Time Zone:</label>
+        <select id="weatherTimeZone" name="weatherTimeZone" class="form-input">
+            <option value="locationTimeZone">Use Location Time Zone</option>
+            <option value="localTimeZone">Use Local Time Zone</option>
+        </select>
+    </div>
+</div>
+
+<div id="mapModal" class="modal">
+    <div class="modal-content">
+        <span class="close-button" onclick="closeModal('mapModal')">×</span>
+        <h2 id="modalTitle">Select Location</h2>
+        <div class="separator"></div>
+        <div id="map" style="width: 100%; height: 200px; margin: 10px 0px;"></div>
+        <button type="button" id="closeMap" class="action-button">Save</button>
+    </div>
+</div>
+
+<script>
+    function hasCoord(value) {
+        return typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value));
+    }
+
+    function parseCoord(value, fallback) {
+        return hasCoord(value) ? Number(value) : fallback;
+    }
+
+    function validateCoordInputs() {
+        const latVal = document.getElementById('latitude').value.trim();
+        const longVal = document.getElementById('longitude').value.trim();
+
+        if (latVal === '' && longVal === '') {
+            return true;
+        }
+        if (latVal === '' || longVal === '') {
+            showResponseModal('failure', 'Error! Both latitude and longitude are required.');
+            return false;
+        }
+        if (!hasCoord(latVal) || !hasCoord(longVal)) {
+            showResponseModal('failure', 'Error! Latitude and longitude must be valid numbers.');
+            return false;
+        }
+        const lat = Number(latVal);
+        const long = Number(longVal);
+        if (lat < -90 || lat > 90) {
+            showResponseModal('failure', 'Error! Latitude must be between -90 and 90.');
+            return false;
+        }
+        if (long < -180 || long > 180) {
+            showResponseModal('failure', 'Error! Longitude must be between -180 and 180.');
+            return false;
+        }
+        return true;
+    }
+
+    const weatherClockHandleAction = window.handleAction;
+    window.handleAction = async function(action) {
+        if (!validateCoordInputs()) {
+            return;
+        }
+        return weatherClockHandleAction(action);
+    };
+
+    const weatherClockOpenModal = window.openModal;
+    window.openModal = function(modalId) {
+        if (modalId === 'scheduleModal' && !validateCoordInputs()) {
+            return;
+        }
+        return weatherClockOpenModal(modalId);
+    };
+
+    function selectClockFace(element) {
+        if (!element) return;
+        const container = document.getElementById('clock-face-selection');
+        container.querySelectorAll('.image-option.selected').forEach(el => el.classList.remove('selected'));
+        element.classList.add('selected');
+
+        document.getElementById('selected-clock-face').value = element.dataset.faceName;
+        if (!document.getElementById('matchWeatherTheme').checked) {
+            document.getElementById('clockPrimaryColor').value = element.dataset.primaryColor;
+            document.getElementById('clockSecondaryColor').value = element.dataset.secondaryColor;
+        }
+    }
+
+    function toggleClockColors() {
+        const matchTheme = document.getElementById('matchWeatherTheme').checked;
+        document.getElementById('customClockColors').style.display = matchTheme ? 'none' : '';
+    }
+
+    function updatePanelMode(mode) {
+        const isTime = mode === 'time';
+        document.getElementById('clockOptionsSection').style.display = isTime ? '' : 'none';
+        document.getElementById('timeRefreshGroup').style.display = isTime ? '' : 'none';
+    }
+
+    function updateTitleOptions(provider) {
+        const titleLocationRadio = document.getElementById('title-location');
+        const titleLocationLabel = document.querySelector('label[for="title-location"]');
+        const titleCustomRadio = document.getElementById('title-custom');
+        const customTitleInput = document.getElementById('customTitle');
+        const titleTimeZone = document.getElementById('weatherTimeZone');
+        const titleTimeZoneLabel = document.querySelector('label[for="weatherTimeZone"]');
+        const apiKeyLabel = document.querySelector('.api-key-label');
+
+        if (provider === 'OpenMeteo') {
+            titleLocationRadio.style.display = 'none';
+            titleLocationLabel.style.display = 'none';
+            titleLocationRadio.disabled = true;
+            titleTimeZone.style.display = 'none';
+            titleTimeZoneLabel.style.display = 'none';
+            titleTimeZone.disabled = true;
+
+            titleCustomRadio.checked = true;
+            titleCustomRadio.disabled = false;
+            customTitleInput.disabled = false;
+
+            if (apiKeyLabel) apiKeyLabel.style.display = 'none';
+        } else {
+            titleLocationRadio.style.display = '';
+            titleLocationLabel.style.display = '';
+            titleLocationRadio.disabled = false;
+
+            titleCustomRadio.disabled = false;
+            customTitleInput.disabled = false;
+
+            titleTimeZone.style.display = '';
+            titleTimeZoneLabel.style.display = '';
+            titleTimeZone.disabled = false;
+
+            if (apiKeyLabel) apiKeyLabel.style.display = '';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+        const $latitude = document.querySelector('#latitude');
+        const $longitude = document.querySelector('#longitude');
+        const $openMap = document.querySelector('#openMap');
+        const $closeMap = document.querySelector('#closeMap');
+
+        let latitude = parseCoord($latitude.value, 0);
+        let longitude = parseCoord($longitude.value, 0);
+        let zoom = hasCoord($latitude.value) && hasCoord($longitude.value) ? 4.5 : 2.5;
+        let selectedTitle = 'custom';
+        let weatherProvider = 'OpenMeteo';
+        let rightPanelMode = 'time';
+        let selectedClockFace = 'Digital Clock';
+
+        let map, marker;
+        let markerMoved = false;
+        let hadValidCoords = false;
+
+        $openMap.addEventListener('click', () => {
+            if (!validateCoordInputs()) return;
+            const latInput = document.getElementById('latitude').value;
+            const longInput = document.getElementById('longitude').value;
+
+            hadValidCoords = hasCoord(latInput) && hasCoord(longInput);
+            markerMoved = false;
+
+            if (hadValidCoords) {
+                latitude = Number(latInput);
+                longitude = Number(longInput);
+            }
+            zoom = hadValidCoords ? 4.5 : 2.5;
+
+            openModal('mapModal');
+            setTimeout(() => {
+                if (!map) {
+                    map = L.map('map').setView([latitude, longitude], zoom);
+                    L.tileLayer(OSM_TILE_URL).addTo(map);
+                    marker = L.marker([latitude, longitude], { draggable: true }).addTo(map);
+
+                    map.on('click', event => {
+                        marker.setLatLng(event.latlng);
+                        markerMoved = true;
+                    });
+                    marker.on('dragend', () => {
+                        markerMoved = true;
+                    });
+                } else {
+                    map.invalidateSize();
+                    map.setView([latitude, longitude], zoom);
+                    marker.setLatLng([latitude, longitude]);
+                }
+            }, 100);
+        });
+
+        $closeMap.addEventListener('click', () => {
+            if (markerMoved || hadValidCoords) {
+                const position = marker.getLatLng().wrap();
+                $latitude.value = position.lat;
+                $longitude.value = position.lng;
+            }
+            closeModal('mapModal');
+        });
+
+        if (loadPluginSettings) {
+            document.getElementById('latitude').value = pluginSettings.latitude ?? '';
+            document.getElementById('longitude').value = pluginSettings.longitude ?? '';
+            document.getElementById('units').value = pluginSettings.units || 'imperial';
+
+            document.getElementById('displayRefreshTime').checked = pluginSettings.displayRefreshTime === 'true' || pluginSettings.displayRefreshTime === true;
+            document.getElementById('displayRefreshTime').value = document.getElementById('displayRefreshTime').checked ? 'true' : 'false';
+
+            document.getElementById('displayGraph').checked = pluginSettings.displayGraph === 'true' || pluginSettings.displayGraph === true;
+            document.getElementById('displayGraph').value = document.getElementById('displayGraph').checked ? 'true' : 'false';
+
+            document.getElementById('displayRain').checked = pluginSettings.displayRain === 'true' || pluginSettings.displayRain === true;
+            document.getElementById('displayRain').value = document.getElementById('displayRain').checked ? 'true' : 'false';
+
+            document.getElementById('displayGraphIcons').checked = pluginSettings.displayGraphIcons === 'true' || pluginSettings.displayGraphIcons === true;
+            document.getElementById('displayGraphIcons').value = document.getElementById('displayGraphIcons').checked ? 'true' : 'false';
+
+            document.getElementById('displayForecast').checked = pluginSettings.displayForecast === 'true' || pluginSettings.displayForecast === true;
+            document.getElementById('displayForecast').value = document.getElementById('displayForecast').checked ? 'true' : 'false';
+
+            document.getElementById('forecastDays').value = pluginSettings.forecastDays || '5';
+
+            document.getElementById('moonPhase').checked = pluginSettings.moonPhase === 'true' || pluginSettings.moonPhase === true;
+            document.getElementById('moonPhase').value = document.getElementById('moonPhase').checked ? 'true' : 'false';
+
+            document.getElementById('weatherTimeZone').value = pluginSettings.weatherTimeZone || 'locationTimeZone';
+            selectedTitle = pluginSettings.titleSelection || 'custom';
+            weatherProvider = pluginSettings.weatherProvider || 'OpenMeteo';
+            document.getElementById('customTitle').value = pluginSettings.customTitle || '';
+
+            rightPanelMode = pluginSettings.rightPanelMode || 'time';
+            selectedClockFace = pluginSettings.selectedClockFace || 'Digital Clock';
+
+            const matchTheme = pluginSettings.matchWeatherTheme !== 'false' && pluginSettings.matchWeatherTheme !== false;
+            document.getElementById('matchWeatherTheme').checked = matchTheme;
+            document.getElementById('matchWeatherTheme').value = matchTheme ? 'true' : 'false';
+
+            if (pluginSettings.clockPrimaryColor) {
+                document.getElementById('clockPrimaryColor').value = pluginSettings.clockPrimaryColor;
+            }
+            if (pluginSettings.clockSecondaryColor) {
+                document.getElementById('clockSecondaryColor').value = pluginSettings.clockSecondaryColor;
+            }
+            if (pluginSettings.timeRefreshInterval !== undefined) {
+                document.getElementById('timeRefreshInterval').value = String(pluginSettings.timeRefreshInterval);
+            }
+            if (pluginSettings.weatherRefreshInterval) {
+                document.getElementById('weatherRefreshInterval').value = pluginSettings.weatherRefreshInterval;
+            }
+            if (pluginSettings.weatherRefreshUnit) {
+                document.getElementById('weatherRefreshUnit').value = pluginSettings.weatherRefreshUnit;
+            }
+        } else {
+            document.getElementById('units').value = 'metric';
+            document.getElementById('displayRefreshTime').checked = true;
+            document.getElementById('displayRefreshTime').value = 'true';
+            document.getElementById('displayGraph').checked = true;
+            document.getElementById('displayGraph').value = 'true';
+            document.getElementById('displayRain').checked = false;
+            document.getElementById('displayRain').value = 'false';
+            document.getElementById('displayGraphIcons').checked = false;
+            document.getElementById('displayGraphIcons').value = 'false';
+            document.getElementById('displayForecast').checked = true;
+            document.getElementById('displayForecast').value = 'true';
+            document.getElementById('forecastDays').value = '5';
+            document.getElementById('moonPhase').checked = false;
+            document.getElementById('moonPhase').value = 'false';
+            document.getElementById('weatherTimeZone').value = 'locationTimeZone';
+            document.getElementById('timeRefreshInterval').value = '1';
+            document.getElementById('weatherRefreshInterval').value = '30';
+            document.getElementById('weatherRefreshUnit').value = 'minute';
+        }
+
+        // Select right panel mode
+        const modeRadio = document.querySelector(`input[name="rightPanelMode"][value="${rightPanelMode}"]`);
+        if (modeRadio) modeRadio.checked = true;
+        updatePanelMode(rightPanelMode);
+
+        // Select clock face
+        const faceContainer = document.getElementById('clock-face-selection');
+        const faceEl = faceContainer.querySelector(`.image-option[data-face-name="${selectedClockFace}"]`) || faceContainer.querySelector('.image-option');
+        if (faceEl) {
+            faceEl.classList.add('selected');
+            document.getElementById('selected-clock-face').value = faceEl.getAttribute('data-face-name');
+        }
+        toggleClockColors();
+
+        document.getElementById('weatherProvider').value = weatherProvider;
+        const titleRadio = document.querySelector(`input[name="titleSelection"][value="${selectedTitle}"]`);
+        if (titleRadio) titleRadio.checked = true;
+        updateTitleOptions(weatherProvider);
+    });
+</script>

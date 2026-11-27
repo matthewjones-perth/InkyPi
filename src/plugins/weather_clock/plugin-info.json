@@ -1,0 +1,5 @@
+{
+    "display_name": "Weather Clock",
+    "id": "weather_clock",
+    "class": "WeatherClock"
+}
