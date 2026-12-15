@@ -6,6 +6,7 @@
 }
 
 .wc-board {
+  --col-head-h: min(6.6dvh, 4vw);
   display: flex;
   flex-direction: row;
   width: 100%;
@@ -26,13 +27,13 @@
 .wc-col-left {
   width: 31.5%;
   padding-right: 1.6vw;
-  border-right: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-right: 2px solid currentColor;
 }
 
 .wc-col-middle {
   width: 34.5%;
   padding: 0 1.6vw;
-  border-right: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-right: 2px solid currentColor;
 }
 
 .wc-col-right {
@@ -40,25 +41,28 @@
   padding-left: 1.6vw;
 }
 
-/* Column Headings — Bold, Title Case, matching Top-Left 2-Row Header Size */
+/* Column Headings — Fixed height so all 3 columns align cleanly on the midpoint horizontal divider */
 .wc-col-heading {
+  height: var(--col-head-h);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
   font-size: min(3.7dvh, 2.2vw);
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
-  padding-bottom: 1.5dvh;
   flex-shrink: 0;
 }
 
 /* Upper Left: 2-Row Header + Hero Current Weather */
 .wc-upper-left {
-  flex: 56.5;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   min-height: 0;
-  padding-bottom: 1.4dvh;
+  padding-bottom: 1.2dvh;
 }
 
 .wc-location-header {
@@ -122,17 +126,16 @@
 }
 
 .wc-h-divider {
-  width: 94%;
-  height: 1px;
+  width: 100%;
+  height: 2px;
   background-color: currentColor;
-  opacity: 0.22;
-  margin: 0 auto;
   flex-shrink: 0;
 }
 
-/* Lower Left: 2x2 Today's Stats Grid (Larger Icons & Bold Text) */
+/* Lower Left: Exact half of list height so .wc-h-divider aligns with row 6/7 (Hourly) & row 3/4 (Daily) */
 .wc-lower-left {
-  flex: 43.5;
+  height: calc((100% - var(--col-head-h)) / 2);
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   grid-template-rows: repeat(2, 1fr);
@@ -184,7 +187,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-bottom: 1px dotted currentColor;
   min-height: 0;
 }
 
@@ -260,7 +263,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-bottom: 1px dotted currentColor;
   min-height: 0;
 }
 

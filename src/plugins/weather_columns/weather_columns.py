@@ -338,22 +338,42 @@ class WeatherColumns(BasePlugin):
 
         today_high = conv_temp(daily_highs[0] if daily_highs else current_temp)
         today_low = conv_temp(daily_lows[0] if daily_lows else current_temp)
-        today_rain_chance = max(
-            0,
-            min(
-                100,
-                round(
-                    daily_pops[0]
-                    if daily_pops and daily_pops[0] is not None
-                    else max((h["precip_prob"] for h in next_12), default=0)
+
+        # Max rain chance & max UV across remaining hours of today (current hour .. 23:00)
+        today_date_prefix = (cur_time_str or (daily_times[0] if daily_times else ""))[:10]
+        remaining_pops = []
+        remaining_uvis = []
+        for i in range(start_idx, len(hourly_times)):
+            if today_date_prefix and not hourly_times[i].startswith(today_date_prefix):
+                break
+            if i < len(hourly_pops) and hourly_pops[i] is not None:
+                remaining_pops.append(max(0, min(100, round(hourly_pops[i]))))
+            if i < len(hourly_uvis) and hourly_uvis[i] is not None:
+                remaining_uvis.append(hourly_uvis[i])
+
+        if remaining_pops:
+            today_rain_chance = max(remaining_pops)
+        else:
+            today_rain_chance = max(
+                0,
+                min(
+                    100,
+                    round(
+                        daily_pops[0]
+                        if daily_pops and daily_pops[0] is not None
+                        else max((h["precip_prob"] for h in next_12), default=0)
+                    ),
                 ),
-            ),
-        )
-        raw_uvi = (
-            daily_uvis[0]
-            if daily_uvis and daily_uvis[0] is not None
-            else (hourly_uvis[start_idx] if start_idx < len(hourly_uvis) and hourly_uvis[start_idx] is not None else 0)
-        )
+            )
+
+        if remaining_uvis:
+            raw_uvi = max(remaining_uvis)
+        else:
+            raw_uvi = (
+                hourly_uvis[start_idx]
+                if start_idx < len(hourly_uvis) and hourly_uvis[start_idx] is not None
+                else (daily_uvis[0] if daily_uvis and daily_uvis[0] is not None else 0)
+            )
 
         daily_forecast = []
         for idx in range(1, min(7, len(daily_times))):
@@ -440,16 +460,36 @@ class WeatherColumns(BasePlugin):
         today = daily_raw[0] if daily_raw else {}
         today_high = round(today.get("temp", {}).get("max", cur.get("temp", 0)))
         today_low = round(today.get("temp", {}).get("min", cur.get("temp", 0)))
-        today_rain_chance = max(
-            0,
-            min(
-                100,
-                round((today.get("pop") or 0) * 100)
-                if "pop" in today
-                else max((h["precip_prob"] for h in next_12), default=0),
-            ),
-        )
-        today_uvi = round(today.get("uvi", cur.get("uvi", 0)) or 0)
+
+        # Max rain chance & max UV across remaining hours of today in location timezone
+        today_date = cur_dt.date()
+        remaining_pops = []
+        remaining_uvis = []
+        if cur.get("uvi") is not None:
+            remaining_uvis.append(cur["uvi"])
+        for h in hourly_raw:
+            h_dt = datetime.fromtimestamp(h["dt"], tz=tz)
+            if h_dt.date() != today_date:
+                if remaining_pops:
+                    break
+                continue
+            remaining_pops.append(max(0, min(100, round((h.get("pop") or 0) * 100))))
+            if h.get("uvi") is not None:
+                remaining_uvis.append(h["uvi"])
+
+        if remaining_pops:
+            today_rain_chance = max(remaining_pops)
+        else:
+            today_rain_chance = max(
+                0,
+                min(
+                    100,
+                    round((today.get("pop") or 0) * 100)
+                    if "pop" in today
+                    else max((h["precip_prob"] for h in next_12), default=0),
+                ),
+            )
+        today_uvi = round(max(remaining_uvis)) if remaining_uvis else round(cur.get("uvi", 0) or 0)
 
         daily_forecast = []
         for d in daily_raw[1:7]:
