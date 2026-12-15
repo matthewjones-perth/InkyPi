@@ -6,11 +6,8 @@
   <section class="wc-col wc-col-left">
     <div class="wc-upper-left">
       <div class="wc-location-header">
-        <span class="wc-location-title">{{ title }}</span>
-        <span class="wc-sep">·</span>
-        <span>{{ short_date }}</span>
-        <span class="wc-sep">·</span>
-        <span>{{ current_hour_label }}</span>
+        <div class="wc-location-title">{{ title }}</div>
+        <div class="wc-location-datetime">{{ short_date }} · {{ current_hour_label }}</div>
       </div>
 
       <div class="wc-current-hero">
@@ -79,7 +76,7 @@
 
   <!-- MIDDLE COLUMN: 12-Hour Vertical Forecast (currentHour + 1 .. +12) -->
   <section class="wc-col wc-col-middle">
-    <div class="wc-col-heading">HOURLY FORECAST</div>
+    <div class="wc-col-heading">Hourly Forecast</div>
     <div class="wc-hourly-list">
       {% for hour in hourly_forecast %}
       <div class="wc-hourly-row">
@@ -101,7 +98,7 @@
 
   <!-- RIGHT COLUMN: 6-Day Vertical Forecast -->
   <section class="wc-col wc-col-right">
-    <div class="wc-col-heading">DAILY FORECAST</div>
+    <div class="wc-col-heading">Daily Forecast</div>
     <div class="wc-daily-list">
       {% for day in daily_forecast %}
       <div class="wc-daily-row">

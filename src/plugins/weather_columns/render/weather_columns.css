@@ -1,4 +1,4 @@
-/* Weather Columns — 3-Column Landscape E-Ink Layout */
+/* Weather Columns — 3-Column Landscape E-Ink Layout (High-Contrast Bold Edition) */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -11,6 +11,7 @@
   width: 100%;
   height: 100%;
   font-family: "Jost", sans-serif;
+  font-weight: 700;
   overflow: hidden;
 }
 
@@ -24,63 +25,62 @@
 
 .wc-col-left {
   width: 31.5%;
-  padding-right: 1.8vw;
+  padding-right: 1.6vw;
   border-right: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
 
 .wc-col-middle {
   width: 34.5%;
-  padding: 0 1.8vw;
+  padding: 0 1.6vw;
   border-right: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
 
 .wc-col-right {
   width: 34%;
-  padding-left: 1.8vw;
+  padding-left: 1.6vw;
 }
 
-/* Column Headings */
+/* Column Headings — Bold, Title Case, matching Top-Left 2-Row Header Size */
 .wc-col-heading {
-  font-size: min(2.8dvh, 1.65vw);
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-size: min(3.7dvh, 2.2vw);
+  font-weight: 700;
+  line-height: 1.15;
   text-align: center;
-  opacity: 0.65;
-  padding-bottom: 1.8dvh;
+  padding-bottom: 1.5dvh;
   flex-shrink: 0;
 }
 
-/* Upper Left: Location · Date · Hour + Hero Current Weather */
+/* Upper Left: 2-Row Header + Hero Current Weather */
 .wc-upper-left {
-  flex: 57.5;
+  flex: 56.5;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   min-height: 0;
-  padding-bottom: 1.6dvh;
+  padding-bottom: 1.4dvh;
 }
 
 .wc-location-header {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.45vw;
+  gap: 0.35dvh;
   width: 100%;
-  font-size: min(3dvh, 1.75vw);
-  font-weight: 500;
+  font-size: min(3.7dvh, 2.2vw);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.wc-location-title,
+.wc-location-datetime {
+  width: 100%;
   white-space: nowrap;
   overflow: hidden;
-}
-
-.wc-location-title {
-  overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 48%;
-}
-
-.wc-sep {
-  opacity: 0.65;
 }
 
 .wc-current-hero {
@@ -90,34 +90,34 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
-  gap: 0.6dvh;
+  gap: 0.45dvh;
 }
 
 .wc-current-icon {
-  width: min(19dvh, 11.5vw);
-  height: min(19dvh, 11.5vw);
+  width: min(17.5dvh, 10.6vw);
+  height: min(17.5dvh, 10.6vw);
   object-fit: contain;
 }
 
 .wc-current-temp {
-  line-height: 1.05;
+  line-height: 1.02;
   white-space: nowrap;
+  font-weight: 700;
 }
 
 .wc-temp-num {
-  font-size: min(12dvh, 7.2vw);
+  font-size: min(11.6dvh, 7vw);
   font-weight: 700;
 }
 
 .wc-temp-unit {
-  font-size: min(10.5dvh, 6.2vw);
-  font-weight: 400;
+  font-size: min(10.4dvh, 6.2vw);
+  font-weight: 700;
 }
 
 .wc-condition {
-  font-size: min(3.7dvh, 2.2vw);
-  font-weight: 400;
-  opacity: 0.9;
+  font-size: min(3.9dvh, 2.3vw);
+  font-weight: 700;
   text-align: center;
 }
 
@@ -130,13 +130,13 @@
   flex-shrink: 0;
 }
 
-/* Lower Left: 2x2 Today's Stats Grid */
+/* Lower Left: 2x2 Today's Stats Grid (Larger Icons & Bold Text) */
 .wc-lower-left {
-  flex: 42.5;
+  flex: 43.5;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   grid-template-rows: repeat(2, 1fr);
-  padding-top: 1.4dvh;
+  padding-top: 1.2dvh;
   min-height: 0;
 }
 
@@ -145,28 +145,28 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.35dvh;
+  gap: 0.3dvh;
   min-width: 0;
   min-height: 0;
 }
 
 .wc-stat-icon {
-  width: min(5.2dvh, 3.1vw);
-  height: min(5.2dvh, 3.1vw);
+  width: min(6.4dvh, 3.8vw);
+  height: min(6.4dvh, 3.8vw);
   flex-shrink: 0;
 }
 
 .wc-stat-val {
-  font-size: min(3.6dvh, 2.1vw);
+  font-size: min(4.1dvh, 2.4vw);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.12;
   white-space: nowrap;
 }
 
 .wc-stat-label {
-  font-size: min(2.6dvh, 1.5vw);
-  font-weight: 400;
-  opacity: 0.72;
+  font-size: min(3.05dvh, 1.8vw);
+  font-weight: 700;
+  opacity: 0.92;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -184,7 +184,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   min-height: 0;
 }
 
@@ -193,9 +193,9 @@
 }
 
 .wc-hour-label {
-  width: 21%;
-  font-size: min(2.9dvh, 1.75vw);
-  font-weight: 500;
+  width: 22%;
+  font-size: min(3.05dvh, 1.85vw);
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -204,50 +204,50 @@
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.8vw;
+  gap: 0.75vw;
   min-width: 0;
-  padding-right: 0.4vw;
+  padding-right: 0.35vw;
 }
 
 .wc-temp-line {
   display: inline-block;
-  height: max(4.5px, 1.15dvh);
+  height: max(5px, 1.2dvh);
   border-radius: 999px;
   flex-shrink: 0;
 }
 
 .wc-hour-temp {
-  font-size: min(3dvh, 1.8vw);
+  font-size: min(3.15dvh, 1.9vw);
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .wc-rain-pill {
-  width: 21%;
+  width: 22%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.4vw;
-  font-size: min(2.7dvh, 1.6vw);
-  font-weight: 500;
-  opacity: 0.9;
+  gap: 0.35vw;
+  font-size: min(2.95dvh, 1.75vw);
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .wc-drop-sm {
-  width: min(2.2dvh, 1.3vw);
-  height: min(2.6dvh, 1.55vw);
+  width: min(2.4dvh, 1.4vw);
+  height: min(2.8dvh, 1.65vw);
   flex-shrink: 0;
 }
 
 .wc-rain-val {
-  min-width: 2.8vw;
+  min-width: 2.9vw;
   text-align: right;
+  font-weight: 700;
 }
 
-/* Right Column: 6-Day Vertical Forecast */
+/* Right Column: 6-Day Vertical Forecast (Larger Icons & Bold Text) */
 .wc-daily-list {
   flex: 1;
   display: flex;
@@ -260,7 +260,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   min-height: 0;
 }
 
@@ -269,41 +269,41 @@
 }
 
 .wc-day-name {
-  width: 19%;
-  font-size: min(3.7dvh, 2.2vw);
+  width: 21.5%;
+  font-size: min(4.2dvh, 2.5vw);
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .wc-day-icon {
-  width: min(7.8dvh, 4.7vw);
-  height: min(7.8dvh, 4.7vw);
+  width: min(9.2dvh, 5.5vw);
+  height: min(9.2dvh, 5.5vw);
   object-fit: contain;
-  margin-right: 1.2vw;
+  margin-right: 1vw;
   flex-shrink: 0;
 }
 
 .wc-day-rain {
   display: flex;
   align-items: center;
-  gap: 0.45vw;
-  font-size: min(3dvh, 1.8vw);
-  font-weight: 500;
-  opacity: 0.9;
+  gap: 0.4vw;
+  font-size: min(3.45dvh, 2.05vw);
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .wc-drop-md {
-  width: min(2.5dvh, 1.45vw);
-  height: min(3dvh, 1.75vw);
+  width: min(2.9dvh, 1.7vw);
+  height: min(3.4dvh, 2.0vw);
   flex-shrink: 0;
 }
 
 .wc-day-temps {
   margin-left: auto;
-  font-size: min(3.6dvh, 2.15vw);
+  font-size: min(4.1dvh, 2.45vw);
+  font-weight: 700;
   white-space: nowrap;
   text-align: right;
 }
@@ -313,11 +313,11 @@
 }
 
 .wc-day-slash {
-  opacity: 0.45;
-  font-weight: 400;
+  opacity: 0.55;
+  font-weight: 700;
 }
 
 .wc-day-low {
-  font-weight: 500;
-  opacity: 0.62;
+  font-weight: 700;
+  opacity: 0.72;
 }
