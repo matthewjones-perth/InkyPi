@@ -27,13 +27,13 @@
 .wc-col-left {
   width: 31.5%;
   padding-right: 1.6vw;
-  border-right: 2px solid currentColor;
+  border-right: 1px dotted currentColor;
 }
 
 .wc-col-middle {
   width: 34.5%;
   padding: 0 1.6vw;
-  border-right: 2px solid currentColor;
+  border-right: 1px dotted currentColor;
 }
 
 .wc-col-right {
@@ -127,8 +127,8 @@
 
 .wc-h-divider {
   width: 100%;
-  height: 2px;
-  background-color: currentColor;
+  height: 0;
+  border-bottom: 1px dotted currentColor;
   flex-shrink: 0;
 }
 
