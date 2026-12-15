@@ -14,6 +14,13 @@
   </select>
 </div>
 
+<div class="form-group nowrap" id="{{ prefix }}-group-hourly">
+  <input type="radio" name="refreshType" id="{{ prefix }}-refresh-hourly" value="hourly">
+  <label for="{{ prefix }}-refresh-hourly">Every hour at</label>
+  <input type="number" id="{{ prefix }}-hourly-minute" name="hourlyMinute" class="form-input" min="0" max="59" step="1" placeholder="0">
+  <label for="{{ prefix }}-hourly-minute">min past the hour</label>
+</div>
+
 <div class="form-group nowrap" id="{{ prefix }}-group-scheduled">
   <input type="radio" name="refreshType" id="{{ prefix }}-refresh-scheduled" value="scheduled">
   <label for="{{ prefix }}-refresh-scheduled">Daily at</label>
@@ -26,14 +33,19 @@
     const groupInterval = document.getElementById('{{ prefix }}-group-interval');
     const radioInterval = document.getElementById('{{ prefix }}-refresh-interval');
     const inputInterval = document.getElementById('{{ prefix }}-interval');
+    const selectUnit = document.getElementById('{{ prefix }}-unit');
+
+    // Hourly at minute group
+    const groupHourly = document.getElementById('{{ prefix }}-group-hourly');
+    const radioHourly = document.getElementById('{{ prefix }}-refresh-hourly');
+    const inputHourlyMinute = document.getElementById('{{ prefix }}-hourly-minute');
 
     // Scheduled group
     const groupScheduled = document.getElementById('{{ prefix }}-group-scheduled');
     const radioScheduled = document.getElementById('{{ prefix }}-refresh-scheduled');
     const inputScheduled = document.getElementById('{{ prefix }}-scheduled');
-    const selectUnit = document.getElementById('{{ prefix }}-unit');
 
-    if (groupInterval && groupScheduled) {
+    if (groupInterval && groupHourly && groupScheduled) {
       // Helper to activate a group
       const activateGroup = (radio, input) => {
         radio.checked = true;
@@ -47,6 +59,11 @@
         activateGroup(radioInterval, inputInterval);
       });
 
+      groupHourly.addEventListener('click', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        activateGroup(radioHourly, inputHourlyMinute);
+      });
+
       groupScheduled.addEventListener('click', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
         activateGroup(radioScheduled, inputScheduled);
@@ -54,10 +71,12 @@
 
       // Clicking the radio itself → focus the input
       radioInterval.addEventListener('click', () => activateGroup(radioInterval, inputInterval));
+      radioHourly.addEventListener('click', () => activateGroup(radioHourly, inputHourlyMinute));
       radioScheduled.addEventListener('click', () => activateGroup(radioScheduled, inputScheduled));
 
       // Focusing inputs → auto-select their radio
       inputInterval.addEventListener('focus', () => (radioInterval.checked = true));
+      inputHourlyMinute.addEventListener('focus', () => (radioHourly.checked = true));
       inputScheduled.addEventListener('focus', () => (radioScheduled.checked = true));
       if (selectUnit) {
         selectUnit.addEventListener('focus', () => (radioInterval.checked = true));

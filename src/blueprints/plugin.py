@@ -183,6 +183,14 @@ def update_plugin_instance(instance_name):
                 if unit and interval:
                     refresh_interval_seconds = calculate_seconds(int(interval), unit)
                     plugin_instance.refresh = {"interval": refresh_interval_seconds}
+            elif refresh_type == "hourly":
+                hourly_minute_raw = str(refresh_settings.get('hourlyMinute', '')).strip()
+                if not hourly_minute_raw.isdigit():
+                    return jsonify({"error": "Minute past the hour must be between 0 and 59"}), 400
+                hourly_minute = int(hourly_minute_raw)
+                if hourly_minute < 0 or hourly_minute > 59:
+                    return jsonify({"error": "Minute past the hour must be between 0 and 59"}), 400
+                plugin_instance.refresh = {"hourly_minute": hourly_minute}
             elif refresh_type == "scheduled":
                 refresh_time = refresh_settings.get('refreshTime')
                 if refresh_time:
@@ -196,6 +204,9 @@ def update_plugin_instance(instance_name):
             plugin_instance.settings = plugin_settings
 
         device_config.write_config()
+        refresh_task = current_app.config.get('REFRESH_TASK')
+        if refresh_task:
+            refresh_task.signal_config_change()
     except Exception as e:
         return jsonify({"error": f"An error occurred: {str(e)}"}), 500
     return jsonify({"success": True, "message": f"Updated plugin instance {instance_name}."})

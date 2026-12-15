@@ -30,7 +30,7 @@ def add_plugin():
         if not all(char.isalpha() or char.isspace() or char.isnumeric() for char in instance_name):
             return jsonify({"error": "Instance name can only contain alphanumeric characters and spaces"}), 400
         refresh_type = refresh_settings.get('refreshType')
-        if not refresh_type or refresh_type not in ["interval", "scheduled"]:
+        if not refresh_type or refresh_type not in ["interval", "hourly", "scheduled"]:
             return jsonify({"error": "Refresh type is required"}), 400
 
         existing = playlist_manager.find_plugin(plugin_id, instance_name)
@@ -45,6 +45,14 @@ def add_plugin():
                 return jsonify({"error": "Refresh interval is required"}), 400
             refresh_interval_seconds = calculate_seconds(int(interval), unit)
             refresh_config = {"interval": refresh_interval_seconds}
+        elif refresh_type == "hourly":
+            hourly_minute_raw = str(refresh_settings.get('hourlyMinute', '')).strip()
+            if not hourly_minute_raw.isdigit():
+                return jsonify({"error": "Minute past the hour must be between 0 and 59"}), 400
+            hourly_minute = int(hourly_minute_raw)
+            if hourly_minute < 0 or hourly_minute > 59:
+                return jsonify({"error": "Minute past the hour must be between 0 and 59"}), 400
+            refresh_config = {"hourly_minute": hourly_minute}
         else:
             refresh_time = refresh_settings.get('refreshTime')
             if not refresh_settings.get('refreshTime'):
@@ -63,6 +71,8 @@ def add_plugin():
             return jsonify({"error": "Failed to add to playlist"}), 500
 
         device_config.write_config()
+        if refresh_task:
+            refresh_task.signal_config_change()
     except Exception as e:
         return jsonify({"error": f"An error occurred: {str(e)}"}), 500
     return jsonify({"success": True, "message": "Scheduled refresh configured."})
