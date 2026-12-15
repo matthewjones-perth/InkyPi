@@ -24,6 +24,7 @@ class RefreshTask:
         self.condition = threading.Condition(self.lock)
         self.running = False
         self.manual_update_request = ()
+        self.config_changed = False
 
         self.refresh_event = threading.Event()
         self.refresh_event.set()
@@ -41,6 +42,7 @@ class RefreshTask:
         """Stops the refresh task by notifying the background thread to exit."""
         with self.condition:
             self.running = False
+            self.refresh_event.set()
             self.condition.notify_all()  # Wake the thread to let it exit
         if self.thread:
             logger.info("Stopping refresh task")
@@ -71,67 +73,79 @@ class RefreshTask:
         - Captures and logs any unexpected errors during execution to prevent the thread from exiting.
         """
         while True:
+            pending_manual_request = ()
             try:
                 with self.condition:
                     sleep_time = self._get_sleep_time()
 
-                    # Wait for sleep_time or until notified
-                    self.condition.wait(timeout=sleep_time)
-                    self.refresh_result = {}
-                    self.refresh_event.clear()
+                    # Wait for sleep_time or until notified (unless a request/config change is already pending)
+                    if not self.manual_update_request and not self.config_changed:
+                        self.condition.wait(timeout=sleep_time)
 
                     # Exit if `stop()` is called
                     if not self.running:
                         break
 
-                    playlist_manager = self.device_config.get_playlist_manager()
-                    latest_refresh = self.device_config.get_refresh_info()
-                    current_dt = self._get_current_datetime()
+                    # If woken solely by a config change (e.g. updated refresh settings), recalculate sleep_time
+                    if self.config_changed and not self.manual_update_request:
+                        self.config_changed = False
+                        continue
 
-                    refresh_action = None
-                    if self.manual_update_request:
-                        # handle immediate update request
-                        logger.info("Manual update requested")
-                        refresh_action = self.manual_update_request
-                        self.manual_update_request = ()
+                    pending_manual_request = self.manual_update_request
+                    self.manual_update_request = ()
+                    if pending_manual_request:
+                        self.refresh_result = {}
+
+                playlist_manager = self.device_config.get_playlist_manager()
+                latest_refresh = self.device_config.get_refresh_info()
+                current_dt = self._get_current_datetime()
+
+                refresh_action = None
+                if pending_manual_request:
+                    # handle immediate update request
+                    logger.info("Manual update requested")
+                    refresh_action = pending_manual_request
+                else:
+
+                    if self.device_config.get_config("log_system_stats"):
+                        self.log_system_stats()
+
+                    # handle refresh based on playlists
+                    logger.info(f"Running interval refresh check. | current_time: {current_dt.strftime('%Y-%m-%d %H:%M:%S')}")
+                    playlist, plugin_instance = self._determine_next_plugin(playlist_manager, latest_refresh, current_dt)
+                    if plugin_instance:
+                        refresh_action = PlaylistRefresh(playlist, plugin_instance)
+
+                if refresh_action:
+                    plugin_config = self.device_config.get_plugin(refresh_action.get_plugin_id())
+                    if plugin_config is None:
+                        logger.error(f"Plugin config not found for '{refresh_action.get_plugin_id()}'.")
+                        continue
+                    plugin = get_plugin_instance(plugin_config)
+                    image = refresh_action.execute(plugin, self.device_config, current_dt)
+                    image_hash = compute_image_hash(image)
+
+                    refresh_info = refresh_action.get_refresh_info()
+                    refresh_info.update({"refresh_time": current_dt.isoformat(), "image_hash": image_hash})
+                    # check if image is the same as current image
+                    if image_hash != latest_refresh.image_hash:
+                        logger.info(f"Updating display. | refresh_info: {refresh_info}")
+                        self.display_manager.display_image(image, image_settings=plugin.config.get("image_settings", []))
+                        logger.info("Display update complete.")
                     else:
+                        logger.info(f"Image already displayed, skipping refresh. | refresh_info: {refresh_info}")
 
-                        if self.device_config.get_config("log_system_stats"):
-                            self.log_system_stats()
-
-                        # handle refresh based on playlists
-                        logger.info(f"Running interval refresh check. | current_time: {current_dt.strftime('%Y-%m-%d %H:%M:%S')}")
-                        playlist, plugin_instance = self._determine_next_plugin(playlist_manager, latest_refresh, current_dt)
-                        if plugin_instance:
-                            refresh_action = PlaylistRefresh(playlist, plugin_instance)
-
-                    if refresh_action:
-                        plugin_config = self.device_config.get_plugin(refresh_action.get_plugin_id())
-                        if plugin_config is None:
-                            logger.error(f"Plugin config not found for '{refresh_action.get_plugin_id()}'.")
-                            continue
-                        plugin = get_plugin_instance(plugin_config)
-                        image = refresh_action.execute(plugin, self.device_config, current_dt)
-                        image_hash = compute_image_hash(image)
-
-                        refresh_info = refresh_action.get_refresh_info()
-                        refresh_info.update({"refresh_time": current_dt.isoformat(), "image_hash": image_hash})
-                        # check if image is the same as current image
-                        if image_hash != latest_refresh.image_hash:
-                            logger.info(f"Updating display. | refresh_info: {refresh_info}")
-                            self.display_manager.display_image(image, image_settings=plugin.config.get("image_settings", []))
-                        else:
-                            logger.info(f"Image already displayed, skipping refresh. | refresh_info: {refresh_info}")
-
-                        # update latest refresh data in the device config
-                        self.device_config.refresh_info = RefreshInfo(**refresh_info)
-                        self.device_config.write_config()
+                    # update latest refresh data in the device config
+                    self.device_config.refresh_info = RefreshInfo(**refresh_info)
+                    self.device_config.write_config()
 
             except Exception as e:
                 logger.exception('Exception during refresh')
-                self.refresh_result["exception"] = e  # Capture exception
+                if pending_manual_request:
+                    self.refresh_result["exception"] = e  # Capture exception
             finally:
-                self.refresh_event.set()
+                if pending_manual_request:
+                    self.refresh_event.set()
 
     def manual_update(self, refresh_action):
         """Manually triggers an update for the specified plugin id and plugin settings by notifying the background process."""
@@ -150,10 +164,14 @@ class RefreshTask:
             logger.warning("Background refresh task is not running, unable to do a manual update")
 
     def signal_config_change(self):
-        """Notify the background thread that config has changed (e.g., interval updated)."""
+        """Notify the background thread that config has changed without blocking Waitress."""
         if self.running:
-            with self.condition:
-                self.condition.notify_all()
+            self.config_changed = True
+            if self.lock.acquire(blocking=False):
+                try:
+                    self.condition.notify_all()
+                finally:
+                    self.lock.release()
 
     def _get_current_datetime(self):
         """Retrieves the current datetime based on the device's configured timezone."""
