@@ -73,7 +73,7 @@ class RefreshTask:
         while True:
             try:
                 with self.condition:
-                    sleep_time = self.device_config.get_config("plugin_cycle_interval_seconds", default=60*60)
+                    sleep_time = self._get_sleep_time()
 
                     # Wait for sleep_time or until notified
                     self.condition.wait(timeout=sleep_time)
@@ -160,6 +160,22 @@ class RefreshTask:
         tz_str = self.device_config.get_config("timezone", default="UTC")
         return datetime.now(pytz.timezone(tz_str))
 
+    def _get_sleep_time(self):
+        """Computes sleep duration, waking earlier if an active playlist plugin has an hourly_minute target."""
+        sleep_time = self.device_config.get_config("plugin_cycle_interval_seconds", default=60*60)
+        playlist_manager = self.device_config.get_playlist_manager()
+        current_dt = self._get_current_datetime()
+        playlist = playlist_manager.determine_active_playlist(current_dt)
+        if playlist and playlist.plugins:
+            for plugin_instance in playlist.plugins:
+                next_hourly = plugin_instance.seconds_until_next_hourly_refresh(current_dt)
+                if next_hourly is not None:
+                    # Add 1s buffer so wakeup lands at or just after :XX:00; retry after 60s if already due
+                    candidate = 60 if next_hourly == 0 else next_hourly + 1
+                    if candidate < sleep_time:
+                        sleep_time = candidate
+        return sleep_time
+
     def _determine_next_plugin(self, playlist_manager, latest_refresh_info, current_dt):
         """Determines the next plugin to refresh based on the active playlist, plugin cycle interval, and current time."""
         playlist = playlist_manager.determine_active_playlist(current_dt)
@@ -178,6 +194,13 @@ class RefreshTask:
         should_refresh = PlaylistManager.should_refresh(latest_refresh_dt, plugin_cycle_interval, current_dt)
 
         if not should_refresh:
+            # Allow plugins scheduled at a specific minute past the hour to trigger right on time
+            for idx, candidate in enumerate(playlist.plugins):
+                if "hourly_minute" in candidate.refresh and candidate.should_refresh(current_dt):
+                    playlist.current_plugin_index = idx
+                    logger.info(f"Hourly schedule due. | active_playlist: {playlist.name} | plugin_instance: {candidate.name}")
+                    return playlist, candidate
+
             latest_refresh_str = latest_refresh_dt.strftime('%Y-%m-%d %H:%M:%S') if latest_refresh_dt else "None"
             logger.info(f"Not time to update display. | latest_update: {latest_refresh_str} | plugin_cycle_interval: {plugin_cycle_interval}")
             return None, None

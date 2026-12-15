@@ -15,11 +15,14 @@ class RefreshSettingsManager {
         // Cache DOM elements
         this.modal = null;
         this.radioInterval = null;
+        this.radioHourly = null;
         this.radioScheduled = null;
         this.inputInterval = null;
+        this.inputHourlyMinute = null;
         this.inputScheduled = null;
         this.selectUnit = null;
         this.groupInterval = null;
+        this.groupHourly = null;
         this.groupScheduled = null;
 
         this.initialized = false;
@@ -39,14 +42,17 @@ class RefreshSettingsManager {
 
         // Cache form elements
         this.radioInterval = document.getElementById(`${this.prefix}-refresh-interval`);
+        this.radioHourly = document.getElementById(`${this.prefix}-refresh-hourly`);
         this.radioScheduled = document.getElementById(`${this.prefix}-refresh-scheduled`);
         this.inputInterval = document.getElementById(`${this.prefix}-interval`);
+        this.inputHourlyMinute = document.getElementById(`${this.prefix}-hourly-minute`);
         this.inputScheduled = document.getElementById(`${this.prefix}-scheduled`);
         this.selectUnit = document.getElementById(`${this.prefix}-unit`);
         this.groupInterval = document.getElementById(`${this.prefix}-group-interval`);
+        this.groupHourly = document.getElementById(`${this.prefix}-group-hourly`);
         this.groupScheduled = document.getElementById(`${this.prefix}-group-scheduled`);
 
-        if (!this.radioInterval || !this.radioScheduled) {
+        if (!this.radioInterval || !this.radioHourly || !this.radioScheduled) {
             console.error(`RefreshSettingsManager: Form elements with prefix '${this.prefix}' not found`);
             return;
         }
@@ -72,6 +78,14 @@ class RefreshSettingsManager {
             });
         }
 
+        // Click anywhere in hourly group → activate hourly
+        if (this.groupHourly) {
+            this.groupHourly.addEventListener('click', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+                activateGroup(this.radioHourly, this.inputHourlyMinute);
+            });
+        }
+
         // Click anywhere in scheduled group → activate scheduled
         if (this.groupScheduled) {
             this.groupScheduled.addEventListener('click', (e) => {
@@ -82,10 +96,12 @@ class RefreshSettingsManager {
 
         // Clicking radio buttons → focus inputs
         this.radioInterval.addEventListener('click', () => activateGroup(this.radioInterval, this.inputInterval));
+        this.radioHourly.addEventListener('click', () => activateGroup(this.radioHourly, this.inputHourlyMinute));
         this.radioScheduled.addEventListener('click', () => activateGroup(this.radioScheduled, this.inputScheduled));
 
         // Focusing inputs → auto-select their radio
         this.inputInterval.addEventListener('focus', () => (this.radioInterval.checked = true));
+        this.inputHourlyMinute.addEventListener('focus', () => (this.radioHourly.checked = true));
         this.inputScheduled.addEventListener('focus', () => (this.radioScheduled.checked = true));
         if (this.selectUnit) {
             this.selectUnit.addEventListener('focus', () => (this.radioInterval.checked = true));
@@ -113,16 +129,26 @@ class RefreshSettingsManager {
 
     /**
      * Prepopulate form with existing refresh settings
-     * @param {Object} refreshSettings - Refresh settings object {interval: number} or {scheduled: string}
+     * @param {Object} refreshSettings - Refresh settings object {interval: number}, {hourly_minute: number}, or {scheduled: string}
      */
     prepopulate(refreshSettings) {
         if (!refreshSettings) return;
+
+        this.inputInterval.value = '';
+        this.inputHourlyMinute.value = '';
+        this.inputScheduled.value = '';
 
         if (refreshSettings.interval) {
             const { value, unit } = this.secondsToUnit(refreshSettings.interval);
             this.radioInterval.checked = true;
             this.inputInterval.value = value;
             this.selectUnit.value = unit;
+        } else if (
+            refreshSettings.hourly_minute !== undefined &&
+            refreshSettings.hourly_minute !== null
+        ) {
+            this.radioHourly.checked = true;
+            this.inputHourlyMinute.value = refreshSettings.hourly_minute;
         } else if (refreshSettings.scheduled) {
             this.radioScheduled.checked = true;
             this.inputScheduled.value = refreshSettings.scheduled;
@@ -131,15 +157,17 @@ class RefreshSettingsManager {
 
     /**
      * Get current form values as an object
-     * @returns {{refreshType: string, interval?: string, unit?: string, refreshTime?: string}}
+     * @returns {{refreshType: string, interval?: string, unit?: string, hourlyMinute?: string, refreshTime?: string}}
      */
     getFormData() {
-        const refreshType = document.querySelector(`input[name="refreshType"]:checked`)?.value;
+        const refreshType = this.modal.querySelector(`input[name="refreshType"]:checked`)?.value;
         const data = { refreshType };
 
         if (refreshType === 'interval') {
             data.interval = this.inputInterval.value;
             data.unit = this.selectUnit.value;
+        } else if (refreshType === 'hourly') {
+            data.hourlyMinute = this.inputHourlyMinute.value.trim();
         } else if (refreshType === 'scheduled') {
             data.refreshTime = this.inputScheduled.value;
         }
@@ -163,6 +191,15 @@ class RefreshSettingsManager {
             }
             if (!data.unit) {
                 return { valid: false, error: 'Please select a time unit' };
+            }
+        } else if (data.refreshType === 'hourly') {
+            const minuteRaw = String(data.hourlyMinute ?? '').trim();
+            if (minuteRaw === '' || !/^\d+$/.test(minuteRaw)) {
+                return { valid: false, error: 'Please enter a minute between 0 and 59' };
+            }
+            const minute = parseInt(minuteRaw, 10);
+            if (minute < 0 || minute > 59) {
+                return { valid: false, error: 'Minute past the hour must be between 0 and 59' };
             }
         } else if (data.refreshType === 'scheduled') {
             if (!data.refreshTime) {
@@ -216,7 +253,7 @@ class RefreshSettingsManager {
             if (window.showResponseModal) {
                 showResponseModal('failure', `Error! ${validation.error}`);
             } else {
-                alert(validation.error);
+                console.error(validation.error);
             }
             return;
         }
@@ -229,7 +266,7 @@ class RefreshSettingsManager {
             if (window.showResponseModal) {
                 showResponseModal('failure', `Error! ${error.message}`);
             } else {
-                alert(`Error: ${error.message}`);
+                console.error(`Error: ${error.message}`);
             }
         }
     }
@@ -246,4 +283,3 @@ function createRefreshSettingsManager(modalId, prefix) {
     }
     return manager;
 }
-

@@ -305,6 +305,21 @@ class PluginInstance:
             if interval and (current_time - latest_refresh_dt) >= timedelta(seconds=interval):
                 return True
 
+        # Check for hourly refresh at a specific minute past the hour (0-59)
+        if "hourly_minute" in self.refresh:
+            hourly_minute = self.refresh.get("hourly_minute")
+            if hourly_minute is not None:
+                minute = max(0, min(59, int(hourly_minute)))
+                if latest_refresh_dt.tzinfo is None and current_time.tzinfo is not None:
+                    latest_refresh_dt = latest_refresh_dt.replace(tzinfo=current_time.tzinfo)
+                target_dt = current_time.replace(minute=minute, second=0, microsecond=0)
+                if current_time < target_dt:
+                    target_dt -= timedelta(hours=1)
+                    if current_time.tzinfo is not None and hasattr(current_time.tzinfo, "normalize"):
+                        target_dt = current_time.tzinfo.normalize(target_dt)
+                if latest_refresh_dt < target_dt:
+                    return True
+
         # Check for scheduled refresh (HH:MM format)
         if "scheduled" in self.refresh:
             scheduled_time_str = self.refresh.get("scheduled")
@@ -327,6 +342,23 @@ class PluginInstance:
                 return True
 
         return False
+
+    def seconds_until_next_hourly_refresh(self, current_time):
+        """Returns seconds until the next hourly_minute trigger (0 if already due), or None if not hourly."""
+        if "hourly_minute" not in self.refresh:
+            return None
+        hourly_minute = self.refresh.get("hourly_minute")
+        if hourly_minute is None:
+            return None
+        if self.should_refresh(current_time):
+            return 0
+        minute = max(0, min(59, int(hourly_minute)))
+        next_dt = current_time.replace(minute=minute, second=0, microsecond=0)
+        if next_dt <= current_time:
+            next_dt += timedelta(hours=1)
+            if current_time.tzinfo is not None and hasattr(current_time.tzinfo, "normalize"):
+                next_dt = current_time.tzinfo.normalize(next_dt)
+        return max(1, (next_dt - current_time).total_seconds())
 
     def get_image_path(self):
         """Formats the image path for this plugin instance."""
